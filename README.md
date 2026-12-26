@@ -30,7 +30,7 @@ This is a small research project that runs in a web page. If you came here from 
 
 **Can it start from a real pretrained model?** Yes. Load an official RWKV-7 file (`.pth`, `.safetensors` or `.gguf`), for example `rwkv7-g1d-0.1b` from [BlinkDL/rwkv7-g1](https://huggingface.co/BlinkDL/rwkv7-g1). Eva then speaks the RWKV World tokenizer, keeps the brain frozen, and trains the senses around it, plus an optional LoRA on your text. That is the same first step [ModRWKV](https://arxiv.org/abs/2505.14505) takes, with our own small senses in place of its large pretrained encoders. Or start a fresh brain of any size and train everything.
 
-**How do pictures and sounds get in?** Each becomes a short run of vectors in embedding space, read before the text like words, plus one context vector added to every word while the picture or sound is present. A linear layer makes them, trained through the language model. The whole pipeline, with what's measured and what isn't, is in **[SENSES.md](SENSES.md)**.
+**How do pictures and sounds get in?** Each becomes a short run of vectors in embedding space, read before the text like words, plus one context vector added to every word while the picture or sound is present. A linear layer makes them, trained through the language model. The pipeline is called **Kehī** (Thesuramos for sound-and-sight). Everything about it, with what's measured and what isn't, including real photos and real voices, is in **[SENSES.md](SENSES.md)**.
 
 **Does it work?** The gradients are exact: every tensor, the senses' vector path and the LoRA match finite differences (`tests/gradcheck.js`, `tests/senses.js`). On synthetic pictures and sounds, with a fresh brain 48 wide and 2 layers deep, trained for 1,600 steps and tested on new examples:
 

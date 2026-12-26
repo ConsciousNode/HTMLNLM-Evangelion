@@ -1,4 +1,6 @@
-# Eva's senses
+# Kehī — Eva's senses
+
+*Kehī* is from Kham's language, Thesuramos: *ke*, sound, and *hī*, sight. It's an ear and an eye, and "sound before sight" is the order they were built in. Named on 26 December 2026.
 
 How pictures and sounds get into Evangelion's RWKV-7 brain: what goes in, what comes out, what we've measured and what we haven't. Designed by Kehai Interim (October 2026) for ConsciousNode SoftWorks. Everything is in `evangelion.html`, in the section headed **SENSES v3**.
 
@@ -52,30 +54,39 @@ All of this is on **synthetic** data, with a **fresh** brain 48 wide and 2 layer
 - **Shapes are the weak spot.** One layer of 4 × 4 filters read linearly can't put together "a cross" from fragments a few pixels across. That will need features of features, trained end to end.
 - **Benchmark bugs we found in our own tests** are in the [release notes](RELEASE_NOTES.md) (Phase 7.1). Before the fix, the class and its "random" pitch came from the same generator, so the pitch gave the answer away.
 
-## Real pictures and real speech (first results, 26 December 2026)
+## Real pictures and real speech (26 December 2026)
 
-Real photos from **CIFAR-10** (Krizhevsky, 2009) and real voices from Google's **Speech Commands** (Warden, 2018; CC BY 4.0). The speech is split by speaker, so the test voices were never heard in training. We used a fresh brain, 64 wide and 2 layers deep, trained for 4,000 steps. The protocol was committed before any results ([PROTOCOL.md](experiments/real-senses/PROTOCOL.md)), and every change from it is listed with its reason ([DEVIATIONS.md](experiments/real-senses/DEVIATIONS.md)). The table is generated from `results.jsonl` by `table.js`.
+Real photos from **CIFAR-10** (Krizhevsky, 2009) and real voices from Google's **Speech Commands** (Warden, 2018; CC BY 4.0). The speech is split by speaker, so the test voices were never heard in training. Two brains:
 
-| Task | chance | picks right caption (committed: mean loss per byte) | picks right caption (added: whole caption) | says it exactly | linear probe, her features | linear probe, raw pixels |
-|---|---|---|---|---|---|---|
-| cat or dog (CIFAR-10) (seed 1, n = 2000) | 50.0% | 53.1% (51–55%) | 53.1% (51–55%) | 10.0% | 68.5% | 57.0% |
-| ten kinds of photo (CIFAR-10) (seed 1, n = 1000) | 10.0% | 18.0% (16–21%) | 24.3% (22–27%) | 19.3% | 49.6% | 31.1% |
-| ten spoken words, unseen speakers (seed 1, n = 872) | 10.0% | 11.1% (9–13%) | 15.8% (14–18%) | 17.2% | 54.6% | — |
+- a **fresh** one, 64 wide and 2 layers deep, learning language and senses together for 4,000 steps;
+- BlinkDL's **pretrained RWKV-7 0.1B**, frozen, with only Kehī training, for one hour on one CPU core.
 
-- **The eyes and ears pick up real information.** A plain linear readout of her features gets ten kinds of photo at 49.6% (raw pixels: 31.1%), cat vs dog at 68.5% (raw pixels: 57.0%), and ten words from strangers' voices at 54.6%.
-- **The small fresh brain uses little of it so far.** It writes captions only modestly above chance: 53% for cat vs dog, 24% for ten kinds of photo, 16% for spoken words. It has to learn language and its senses from nothing in 4,000 steps, and the gap between the probes and the captions is the size of that job.
-- **One measure was unfair, and we've said so.** The committed "picks the right caption" compared mean loss per byte, which favours long captions: for spoken words it picked "right." 654 times out of 872. A whole-caption measure was added after seeing that. Both are reported.
-- **Our guesses before running** (in the protocol) were cat vs dog 58–68%, ten photos 20–30%, words 40–70%. We were too hopeful about the small brain, especially for words.
-- One seed each so far. The runs are deterministic: the reruns repeated the first runs exactly.
+Each protocol was committed before its run: [fresh](experiments/real-senses/PROTOCOL.md), [pretrained](experiments/real-senses/PROTOCOL-pretrained.md). Every change from them is listed with its reason in [DEVIATIONS.md](experiments/real-senses/DEVIATIONS.md). The table is generated from `results.jsonl` by `table.js`.
+
+| Task | brain | training | chance | picks right caption (committed: mean loss per byte) | picks right caption (added: whole caption) | says it exactly | linear probe, her features | linear probe, raw pixels |
+|---|---|---|---|---|---|---|---|---|
+| cat or dog (CIFAR-10) (n = 2000) | fresh, 64 × 2 | 4000 steps | 50.0% | 53.1% (51–55%) | 53.1% (51–55%) | 10.0% | 68.5% | 57.0% |
+| cat or dog (CIFAR-10) (n = 100) | pretrained 0.1B, frozen | 583 steps (60 min) | 50.0% | 56.0% (46–65%) | 56.0% (46–65%) | 34.0% | — | — |
+| ten kinds of photo (CIFAR-10) (n = 1000) | fresh, 64 × 2 | 4000 steps | 10.0% | 18.0% (16–21%) | 24.3% (22–27%) | 19.3% | 49.6% | 31.1% |
+| ten spoken words, unseen speakers (n = 872) | fresh, 64 × 2 | 4000 steps | 10.0% | 11.1% (9–13%) | 15.8% (14–18%) | 17.2% | 54.6% | — |
+| ten spoken words, unseen speakers (n = 100) | pretrained 0.1B, frozen | 439 steps (60 min) | 10.0% | 44.0% (35–54%) | 44.0% (35–54%) | 42.0% | — | — |
+
+- **On a pretrained brain, she hears.** Ten words from voices she'd never heard: **44%** right (95% interval 35–54%, chance 10%), and the word said exactly 42% of the time, after only 439 training examples. The fresh brain managed 16% after 4,000. Her mistakes sound like listening: "no" for "down", "off" for "up", "left" for "stop". "on" was right 9 times out of 10.
+- **Cat vs dog barely moved:** 56% (46–65%) on the pretrained brain against 53% on the fresh one, which isn't a clear difference. Yet her picture features carry the answer: a linear probe gets 68.5%. A frozen language model may need longer, or a few learned layers, to use them.
+- **The features are real either way.** Linear probes: ten kinds of photo 49.6% (raw pixels 31.1%), cat vs dog 68.5% (57.0%), ten words from strangers 54.6%.
+- **The fresh small brain uses little of it** (53%, 24%, 16%): it has to learn to write as well as to see and hear.
+- **One measure was unfair, and we've said so.** The committed "picks the right caption" compared mean loss per byte, which favours long captions. A whole-caption measure was added after seeing that. Both are reported. On the pretrained brain every caption is the same length in tokens, so the two agree.
+- **Guesses before running** (in the protocols): fresh cat-dog 58–68%, ten photos 20–30%, words 40–70%; pretrained cat-dog 52–60%, words 12–25%. Too hopeful for the small brain, not hopeful enough about the big one hearing.
+- Each is one run. The fresh runs are deterministic: reruns repeated them exactly. The pretrained test sets are small (100 each), hence the wide intervals.
 
 ## Not measured yet
 
-- Senses trained on a **pretrained** brain, which already knows language, so only the senses would have to learn. The 0.1B model loads and runs in the page, but one picture-and-caption example takes about 13 s to train on a CPU, and no long run has been done yet.
+- Longer runs on the pretrained brain, and a LoRA alongside Kehī.
 - Longer training, more seeds, and a fresh brain bigger than 64 wide.
 
 ## Open questions
 
-- How much of the gap between the probes and the captions does a pretrained brain close?
+- For words, a pretrained brain closed most of the gap between the probe (55%) and the captions (44%). Why not for pictures?
 - Does the context vector still pay its way on a pretrained brain, whose memory is far stronger?
 - Would a few learned layers between the features and **W** fix shapes, or is 32 × 32 simply too coarse?
 - Should sound tokens be shorter than 40 ms for speech?
