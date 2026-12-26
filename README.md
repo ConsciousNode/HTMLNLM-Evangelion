@@ -136,7 +136,9 @@ Part of [ConsciousNode SoftWorks](https://consciousnode.github.io) — computati
 
 - **RWKV**: Bo Peng (BlinkDL) and the RWKV community.
 - **ModRWKV**: Kang et al. 2025, [*ModRWKV: Transformer Multimodality in Linear Time*](https://arxiv.org/abs/2505.14505), whose name our adapter carries. Ours is not an implementation of theirs, which builds on pretrained RWKV-7 and pretrained encoders.
-- **BitNet b1.58** (ternary weights), **ElasticTok** (Yan et al. 2024), **Muon** (Keller Jordan et al.) and **GRPO** (DeepSeek): the ideas those components are named for.
+- **BitNet b1.58** (ternary weights), **ElasticTok** ([Yan et al. 2024](https://arxiv.org/abs/2410.08368)), **Muon** (Keller Jordan et al.) and **GRPO** (DeepSeek): the ideas those components are named for.
+- **SpikeVox** is also the name of a [2025 speech-therapy system](https://arxiv.org/abs/2510.15566) (Putra et al.) that uses the same standard kind of spiking neuron, leaky integrate-and-fire. Ours is an audio encoder, and not an implementation of theirs.
+- Neither ElasticTok nor SpikeVox comes from ModRWKV, which uses pretrained encoders such as SigLIP2 and Whisper.
 - **Learned eye filters**: Coates & Ng 2011.
 
 ---
