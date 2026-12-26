@@ -4,20 +4,12 @@
 //   picks     = for each new image/sound, is the right caption the likeliest of all captions?
 //   captions  = greedy, no prompt — exactly what GENERATE does with a sense
 // usage: TASK=shapes|vowels|balls node tests/senses-learn.js [steps] [seed]
+//   2026-12-26: the model is Eva's real RWKV-7 brain (a fresh one, byte vocabulary)
 //   env: DIM (48) LR (0.01) ALR (adapter LR multiplier, 0.1)
 //   LEGACY_FILE=old.html: use that page's single-vector (v2) feature extractors instead, for comparison
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const file = path.join(__dirname, '..', process.env.MODEL_FILE || 'evangelion.html');
-const load = (f, extra) => { const src = fs.readFileSync(f, 'utf8');
-  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j); };
-  const lmEnd = src.indexOf('/* ╔', src.indexOf('class LanguageModel {'));
-  const k = src.search(/SENSES v[23] — /), s0 = src.lastIndexOf('/* ╔', k), s1 = src.indexOf('/* ╔', s0 + 10);
-  return [cut('const CONFIG = {', '/* ╔'), cut('class TMAC {', 'class MuonOptimizer'), cut('function initPoSTDecayGates', '/* ╔'),
-    src.slice(src.indexOf('class RWKVv7Block {'), lmEnd), src.slice(s0, s1), cut('class Trainer {', '/* ╔'), extra].join('\n'); };
-const noop = () => 0;
-const ctx = { setInterval: noop, clearInterval: noop, setTimeout, document: undefined, Math, Float32Array, Int8Array, Uint8Array, Int32Array, Array, Object, console, Promise };
-vm.createContext(ctx); vm.runInContext(load(file, 'this.M = { LanguageModel, SenseAdapter, SenseFeatures, SENSE_SPEC, Trainer, AdamOptimizer, CONFIG };'), ctx);
-const M = ctx.M;
+const { liftEva } = require('./load.js');
+const { M, ctx } = liftEva({ exportNames: ['LanguageModel', 'SenseAdapter', 'SenseFeatures', 'SENSE_SPEC', 'Trainer', 'AdamOptimizer', 'CONFIG'] });
 let L = null;
 if (process.env.LEGACY_FILE) { const c2 = { Math, Float32Array, Uint8Array, Array, Object }; vm.createContext(c2);
   const src = fs.readFileSync(process.env.LEGACY_FILE, 'utf8'), i = src.indexOf('const SenseFeatures = {'); vm.runInContext(src.slice(i, src.indexOf('\n};', i) + 3) + '\nthis.F = SenseFeatures;', c2); L = c2.F; }
@@ -91,7 +83,7 @@ function evaluate() { let gap = 0, correct = 0;
   for (let s = 1; s <= Number(STEPS); s++) {
     const cl = classes[Math.floor(pick() * classes.length)];
     tr.trainPaired(adapter, featurize(makeRaw(cl)), enc(cl.text));
-    await opt.step(model); model.embStep(lr * 0.1); model.zeroGrad(); adapter.step(lr * Number(process.env.ALR || 0.1));
+    await opt.step(model); model.zeroGrad(); adapter.step(lr * Number(process.env.ALR || 0.1));
     if (s % Number(process.env.EVERY || 400) === 0) show(s, evaluate());
   }
   let exact = 0;

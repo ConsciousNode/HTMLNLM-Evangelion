@@ -1,21 +1,10 @@
 // Senses v3: feature extractors + exact gradients of the paired path
 // [T sense tokens] + caption, through SenseAdapter (W, b, positions P, context C) and the whole model.
 // `node tests/senses.js` — zero dependencies, runs against the real page.
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const src = fs.readFileSync(path.join(__dirname, '..', process.env.MODEL_FILE || 'evangelion.html'), 'utf8');
-const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error('marker ' + a); return src.slice(i, j); };
-const lmEnd = src.indexOf('/* ╔', src.indexOf('class LanguageModel {'));
-const sensesStart = src.lastIndexOf('/* ╔', src.indexOf('SENSES v3 — eyes and ears'));
-const code = [cut('const CONFIG = {', '/* ╔'), cut('class TMAC {', 'class AdamOptimizer'), cut('function initPoSTDecayGates', '/* ╔'),
-  src.slice(src.indexOf('class RWKVv7Block {'), lmEnd), src.slice(sensesStart, src.indexOf('/* ╔', sensesStart + 10)), cut('class Trainer {', '/* ╔'),
-  'this.M = { BitLinear, LanguageModel, SenseAdapter, SenseFeatures, SENSE_SPEC, Trainer, symEig };'].join('\n');
-const noop = () => 0;
-const ctx = { setInterval: noop, clearInterval: noop, setTimeout: noop, document: undefined, Math, Float32Array: Float64Array, Int8Array, Uint8Array, Int32Array, Array, Object, console };
-vm.createContext(ctx); vm.runInContext(code, ctx);
-const M = ctx.M; let seed = 7;
+const { liftEva } = require('./load.js');
+const { M, ctx } = liftEva({ float64: true, parts: ['brain', 'senses', 'trainer'], exportNames: ['LanguageModel', 'SenseAdapter', 'SenseFeatures', 'SENSE_SPEC', 'Trainer', 'symEig'] });
+let seed = 7;
 ctx.Math.random = Math.random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-M.BitLinear.prototype.forward = function (x) { const o = new Float64Array(this.outDim); for (let r = 0; r < this.outDim; r++) { let a = 0; for (let i = 0; i < this.inDim; i++) a += this.weight[r * this.inDim + i] * x[i]; o[r] = a; } return o; };
-M.BitLinear.prototype.backward = function (g, x) { const gi = new Float64Array(this.inDim); for (let r = 0; r < this.outDim; r++) { if (!g[r]) continue; for (let i = 0; i < this.inDim; i++) { this.grad[r * this.inDim + i] += g[r] * x[i]; gi[i] += this.weight[r * this.inDim + i] * g[r]; } } return gi; };   // float STE pair
 let fails = 0; const ok = (cond, msg) => { console.log(`${msg}  ${cond ? 'ok' : 'FAIL'}`); if (!cond) fails++; };
 
 // ── 1. eigensolver ─────────────────────────────────────────────────────
@@ -49,8 +38,8 @@ ok(resamp.T === 24 && resamp.seq.every(Number.isFinite), 'audioTokens: 44.1 kHz 
 
 // ── 4. gradient check of the paired path ──────────────────────────────
 const cfg = { vocab: 20, dim: 12, layers: 2 };
-const m = new M.LanguageModel(cfg);
-for (const b of m.blocks) { for (let i = 0; i < b.W_x_w.weight.length; i++) b.W_x_w.weight[i] *= 0.3; b.mu_r.fill(0.4); b.mu_k.fill(0.6); }
+const m = new M.LanguageModel(cfg);   // Eva's real RWKV-7 brain (2026-12-26); random values everywhere so all paths are live
+for (const [n, w] of Object.entries(m.engine.p)) for (let i = 0; i < w.length; i++) w[i] = /ln\d?\.weight|ln_x\.weight|ln_out\.weight/.test(n) ? 1 + 0.2 * (Math.random() - 0.5) : /\.x_[a-z]$/.test(n) ? Math.random() : (Math.random() - 0.5) * 0.6;
 const spec = { Fp: 7, Fq: 5, Tmax: 3, pos: true };
 const ad = new M.SenseAdapter('vision', spec, cfg.dim);
 const mk = () => ({ T: 3, Fp: 7, seq: Float64Array.from({ length: 21 }, () => Math.random() * 2 - 1), pooled: Float64Array.from({ length: 5 }, () => Math.random() * 2 - 1) });
@@ -62,7 +51,7 @@ const ce = (lg, t) => { let mx = -1e9; for (const v of lg) mx = Math.max(mx, v);
 const loss = () => { const pre = ad.prefix(feats), cv = ad.context(feats); let st = m.getEmptyState(), r, L = 0;
   for (const v of pre) { r = m.forwardVec(v, st); st = r.state; }
   for (let t = 0; t < caption.length; t++) { L += ce(r.logits, caption[t]); if (t < caption.length - 1) { r = m.forward(caption[t], st, cv); st = r.state; } } return L; };
-m.zeroGrad(); m.embGrad.fill(0); ad.zeroGrad();
+m.zeroGrad(); ad.zeroGrad();
 const obs = ad.observe; ad.observe = () => {};        // freeze the running stats so analytic and numeric see the same x̂
 const Lan = tr.trainPaired(ad, feats, caption); ad.observe = obs;
 const Lfd = loss() / caption.length;
@@ -76,6 +65,6 @@ function check(label, W, G) {
   console.log(`${label.padEnd(22)} cos=${cos.toFixed(6)} ratio=${ratio.toFixed(6)} ${good ? 'ok' : 'FAIL'}`);
 }
 check('adapter.W', ad.W, ad.gW); check('adapter.b', ad.b, ad.gb); check('adapter.P (positions)', ad.P, ad.gP); check('adapter.C (context)', ad.C, ad.gC);
-check('embedding', m.embedding, m.embGrad); check('block0.W_o', m.blocks[0].W_o.weight, m.blocks[0].W_o.grad); check('head', m.head.weight, m.head.grad);
+const G = m.engine.g; check('embedding', m.embedding, G['emb.weight']); check('block0 output', m.engine.p['blocks.0.att.output.weight'], G['blocks.0.att.output.weight']); check('block1 decay (w1)', m.engine.p['blocks.1.att.w1'], G['blocks.1.att.w1']); check('head', m.head.weight, G['head.weight']);
 console.log(fails ? `${fails} FAILED` : 'ALL OK — senses v3 path is exact');
 process.exit(fails ? 1 : 0);

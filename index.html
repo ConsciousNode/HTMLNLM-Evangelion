@@ -427,8 +427,8 @@
       <span class="stat-label">HTML File</span>
     </div>
     <div class="stat-card">
-      <span class="stat-num">b1.58</span>
-      <span class="stat-label">BitNet Weights</span>
+      <span class="stat-num">x070</span>
+      <span class="stat-label">Real RWKV-7</span>
     </div>
     <div class="stat-card">
       <span class="stat-num">∞</span>
@@ -444,8 +444,8 @@
   <h2>What's inside</h2>
   <div class="component-grid">
     <div class="component-card">
-      <div class="comp-name">RWKVv7Block</div>
-      <div class="comp-desc">Recurrent backbone with BitNet b1.58 ternary quantization and PoST (Position-Adaptive Spectral Tapering) decay gates. No attention, no KV cache.</div>
+      <div class="comp-name">RWKV-7 brain</div>
+      <div class="comp-desc">Real RWKV-7 (x070), checked against BlinkDL's official math. Start fresh, or load a pretrained model that stays frozen while the senses learn to plug in. No attention, no KV cache.</div>
     </div>
     <div class="component-card">
       <div class="comp-name">ModRWKVAdapter</div>
@@ -500,7 +500,7 @@
   <div class="section-label">Self-Correction</div>
   <h2>The coherence loop</h2>
   <div class="loop-block">
-    <span class="hl">perception</span> <span class="arrow">→</span> ModRWKVAdapter <span class="arrow">→</span> RWKVv7Block <span class="arrow">→</span> <span class="hl">SheafMemory</span><br>
+    <span class="hl">perception</span> <span class="arrow">→</span> ModRWKVAdapter <span class="arrow">→</span> RWKV-7 brain <span class="arrow">→</span> <span class="hl">SheafMemory</span><br>
     &nbsp;&nbsp;&nbsp;&nbsp;<span class="arrow">↳ if</span> H¹(ℱ) &gt; threshold: <span class="hl2">BooleanPhaseDynamics</span> detects contradiction<br>
     &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="arrow">↳ if</span> T* &gt; threshold: <span class="hl2">Maxwell's Angel</span> activates<br>
     &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="arrow">↳</span> <span class="hl3">AutopoieticOptimizer</span> fires: updates adapters + restriction maps<br>

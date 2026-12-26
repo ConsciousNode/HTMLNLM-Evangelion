@@ -1,5 +1,32 @@
 # HTMLNLM Evangelion — Release Notes
 
+## Phase 8 — a real RWKV-7 brain · 2026-12-26 · Kehai Interim + Kham
+
+**Eva's brain is now real RWKV-7 (x070).** Kham posted Evangelion in the RWKV Discord, then asked why it wasn't running real RWKV-7 when HTMLNLM does. The honest answer: the Phase 6 block was written before any of our maths had been checked against BlinkDL's, and when HTMLNLM got a checked engine in October, Eva's training maths were fixed but her brain was never swapped. It was a simplified relative: one number of memory per channel instead of a 64×64 matrix per head, a running denominator (as in earlier RWKV versions), no value residual or low-rank adapters, ternary weights. It's kept in the history (commit `a6112e7`).
+
+**What changed:**
+- **The engine** is HTMLNLM's `engine/rwkv7-engine.js`, embedded verbatim with the World tokenizer vocabulary by `tools/embed-engine.py`. `tests/engine-ref.js` checks that it is byte-identical to HTMLNLM's and that it matches a numpy transcription of BlinkDL's `rwkv/model.py` (max |Δlogit| 7e-15).
+- **A door for vectors.** The engine only takes words. `engine/eva-brain.js` adds `forwardVec()`, and a `backward()` that hands back the gradient at the input, which the senses need. `tests/gradcheck.js` checks two things: a word gives bit-for-bit the engine's own logits and state; and every tensor, the vector path, the context vector, the frozen mode and LoRA match finite differences.
+- **Pretrained brains.** LOAD MODEL takes an official `.pth`, `.safetensors` or `.gguf`. The brain stays frozen, Eva switches to the World tokenizer, and training teaches the senses only, plus a rank-8 LoRA on your corpus if you tick the box. Quantized `.gguf` files can talk but not train. Saves of a pretrained brain hold the senses and LoRA only, and need the same model file loaded first.
+- **Fresh brains** of any size still work, with Eva's own BPE tokenizer. Small widths get smaller heads (64, 32, 16 or 8 wide) so they divide evenly.
+- **Optimizers** step the engine's tensors by name. AdamW does every tensor, with weight decay on matrices only. Muon does the big projection matrices, and AdamW the rest.
+- **Saves** store tensors by their official names. Saves from the old brain can't be loaded into the new one; the page says so instead of loading garbage.
+- **Removed:** PoST (it initialized the old block's decay), ternary weights in the brain, and the per-block mixing parameters that only the old block had. Ternary layers remain in parts of the sensorium (Re-WKV, PGA).
+
+**Measured** (`tests/senses-learn.js`, same senses, settings and synthetic data as Phase 7.1, fresh brain 48 wide × 2 layers, 1,600 steps, new examples):
+
+| Captions written word for word | old brain | real RWKV-7 |
+|---|---|---|
+| balls, seeds 1/2/3 (of 8 each) | 0 / 0 / 0 | **8 / 8 / 2** |
+| vowels, seeds 1/2/3 (of 6 each) | 1 / 1 / 1 | **6 / 6 / 6** |
+| shapes, seed 1 (of 16) | 0 | **4** |
+
+The sense *features* are unchanged (`tests/senses-probe.js` gives the same 71% and 100%). What changed is a memory that can actually hold what it was shown while it writes.
+
+**The real 0.1B** (`rwkv7-g1d-0.1b-20260129`, 191M parameters with its 65,536-word vocabulary) loads in the page in about 30 s and answers "The capital of France is Paris." It took ~0.45 s per word in Node and ~13 s per picture-and-caption training example (`tests/pretrained.js`). We haven't yet trained senses on it long enough to report results. That's the next experiment.
+
+**Checked in a real browser** (Chromium and Firefox, headless): fresh brain through BPE, allocate, training, generation and save/restore, with restored weights bit-identical; the 0.1B loaded through the page's own file picker and generating. One bug found and fixed: restoring a save while training was paused crashed the paused loop.
+
 ## Phase 7.1 — Senses v3: eyes and ears as streams · 2026-10-11 · Kehai Interim + Kham
 
 Kham asked what it would take to tell cat from dog, or to hear speech, and whether the senses could get the *capability*, with understanding left to training. This is that step, measured honestly, negative results included.
