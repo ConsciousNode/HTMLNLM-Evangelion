@@ -1,6 +1,6 @@
 # HTMLNLM Evangelion
 
-![Phase](https://img.shields.io/badge/phase-6-blue?style=flat-square)
+![Phase](https://img.shields.io/badge/phase-7.1-blue?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen?style=flat-square)
 ![Format](https://img.shields.io/badge/export-.evapip-orange?style=flat-square)
@@ -22,11 +22,42 @@ Or download [`evangelion.html`](https://github.com/ConsciousNode/HTMLNLM-Evangel
 
 ---
 
+## Where it stands (December 2026)
+
+This is a small research toy, trained from scratch in a web page. If you came here from the RWKV community, these are the things worth knowing first.
+
+**Is the backbone really RWKV-7?** No, it's a simplified relative that we named too generously. Compared with official RWKV-7:
+
+- its memory is one number per channel, where RWKV-7 keeps a matrix per head;
+- it still divides by a running denominator, as earlier RWKV versions did and RWKV-7 doesn't;
+- it has no value residual from the first layer and no low-rank adapters for decay, learning rate and gate;
+- its weights are ternary, and the channel mix has a receptance gate that RWKV-7 dropped.
+
+It can't load official RWKV-7 weights. Our engine that does is [HTMLNLM](https://github.com/ConsciousNode/HTMLNLM), which is checked against the official math.
+
+**How do pictures and sounds get in?** Each becomes a short run of vectors in embedding space, read before the text like tokens, plus one context vector added to every input while the picture or sound is present. A linear layer makes them, trained through the language model.
+
+**Does it work?** The gradients do: they match finite differences (`tests/gradcheck.js`, `tests/senses.js`). Learning is weak so far. All of this is synthetic data, on a model 48 wide and 2 layers deep:
+
+| | result |
+|---|---|
+| Sound features, linear probe, order of two vowels | 100% (chance 17%) |
+| Picture features, linear probe, 4 shapes | 71–74% (chance 25%) |
+| Older single-summary senses (v2), captions of new pictures | 6 of 8 exact |
+| **Current streamed senses (v3), captions of new pictures**, 1,600 steps | **0 of 8 exact** |
+| **Current streamed senses (v3), captions of new sounds**, 1,600 steps | **1 of 6 exact** |
+
+So the current senses carry more information than the old ones, and the little model hasn't learned to use it in that much training. Rerun it with `TASK=balls node tests/senses-learn.js` or `TASK=vowels`. The full story, failures included, is in the [release notes](RELEASE_NOTES.md).
+
+**What about SheafMemory, the coherence loop and the rest?** They run beside the language model. In GENERATE they reach it only by nudging the sampling temperature, and no test yet shows that they improve what it writes.
+
+---
+
 ## What's inside
 
 | Component | Description |
 |---|---|
-| **RWKVv7Block** | Recurrent backbone with BitNet b1.58 ternary quantization and PoST (Position-Adaptive Spectral Tapering) decay gates |
+| **RWKVv7Block** | Recurrent backbone, a simplified relative of RWKV-7 (see above), with BitNet b1.58 ternary quantization and PoST (Position-Adaptive Spectral Tapering) decay gates |
 | **ModRWKVAdapter** | Per-modality bridge: LittleBit2 projection + P-adic routing loss + EMA temporal state |
 | **ElasticTok** | Visual tokenizer: temporal delta compression, encodes only changed patches |
 | **SpikeVox** | Audio encoder: Leaky Integrate-and-Fire neurons, event-driven, spectrogram-free |
@@ -50,7 +81,7 @@ perception → ModRWKVAdapter → RWKVv7Block → SheafMemory →
                 coherence restored
 ```
 
-The model monitors its own cross-modal consistency in real time and self-corrects when modalities contradict each other. This runs during inference, not just training.
+The design is for the page to watch its own cross-modal consistency during inference and correct itself when the senses contradict each other. Whether that helps the writing hasn't been measured.
 
 ---
 
@@ -68,7 +99,7 @@ All modalities share the same recurrent backbone and memory topology.
 
 ## Architecture notes
 
-- **BitNet b1.58** — all weight matrices are ternary {-1, 0, +1} with learned scalar gamma. No GPU required, runs fast on any CPU.
+- **BitNet b1.58** — all weight matrices are ternary {-1, 0, +1} with learned scalar gamma. No GPU required.
 - **No pre-trained weights** — initializes procedurally. The model is the code.
 - **Single file** — HTML + CSS + JS, no build step, no bundler. Fork it, read it, modify it.
 - **Export format** — `.evapip` (Evangelion Pip format): full model checkpoint including adapter weights, restriction maps, and optimizer state.
@@ -98,6 +129,15 @@ All modalities share the same recurrent backbone and memory topology.
 Part of [ConsciousNode SoftWorks](https://consciousnode.github.io) — computational folk art for the browser age.
 
 **Successors:** [**EvaROSA**](https://github.com/ConsciousNode/EvaROSA) adds ROSA neurosymbolic inner monologue (RWKV-v7 + ROSA augmentation). [**Simulacra**](https://github.com/ConsciousNode/Simulacra) is the RWKV-v8 clean break — ROSA replaces WKV as the primary sequence mechanism. `.evapip` files are forward-compatible with EvaROSA but not with Simulacra.
+
+---
+
+## Standing on
+
+- **RWKV**: Bo Peng (BlinkDL) and the RWKV community.
+- **ModRWKV**: Kang et al. 2025, [*ModRWKV: Transformer Multimodality in Linear Time*](https://arxiv.org/abs/2505.14505), whose name our adapter carries. Ours is not an implementation of theirs, which builds on pretrained RWKV-7 and pretrained encoders.
+- **BitNet b1.58** (ternary weights), **ElasticTok** (Yan et al. 2024), **Muon** (Keller Jordan et al.) and **GRPO** (DeepSeek): the ideas those components are named for.
+- **Learned eye filters**: Coates & Ng 2011.
 
 ---
 
