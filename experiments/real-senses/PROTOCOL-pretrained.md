@@ -2,6 +2,8 @@
 
 Kehai Interim, 2026-12-26. It follows PROTOCOL.md, with these differences.
 
+> **Amended before the run** (DEVIATIONS.md #3): 60 minutes of training, and test sets of 100 (50 cats, 50 dogs; 10 clips per word).
+
 ## Brain
 
 - BlinkDL's **rwkv7-g1d-0.1b-20260129-ctx8192.pth** (huggingface.co/BlinkDL/rwkv7-g1): 768 wide, 12 layers, World tokenizer. The SHA-256 is recorded with the results.
