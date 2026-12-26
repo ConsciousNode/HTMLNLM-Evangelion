@@ -5,7 +5,7 @@
 //   captions  = greedy, no prompt — exactly what GENERATE does with a sense
 // usage: TASK=shapes|vowels|balls node tests/senses-learn.js [steps] [seed]
 //   2026-12-26: the model is Eva's real RWKV-7 brain (a fresh one, byte vocabulary)
-//   env: DIM (48) LR (0.01) ALR (adapter LR multiplier, 0.1)
+//   env: NOCTX=1 (drop the context vector) DIM (48) LR (0.01) ALR (adapter LR multiplier, 0.1)
 //   LEGACY_FILE=old.html: use that page's single-vector (v2) feature extractors instead, for comparison
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { liftEva } = require('./load.js');
@@ -70,6 +70,8 @@ const spec = L ? { Fp: probe.Fp, Fq: probe.Fp, Tmax: 1, pos: false } : M.SENSE_S
 const enc = t => Array.from(new TextEncoder().encode(t)), dim = Number(process.env.DIM || 48), lr = Number(process.env.LR || 0.01);
 const model = new M.LanguageModel({ vocab: 256, dim, layers: 2 }), adapter = new M.SenseAdapter(modality, spec, dim);
 const opt = new M.AdamOptimizer(lr), tr = new M.Trainer(model, opt);
+// NOCTX=1: ablation — no context vector (the sense is only read before the text, as in a plain prefix)
+if (process.env.NOCTX) { const z = new Float32Array(dim); adapter.context = () => z; adapter.accumulateContext = () => {}; }
 
 function evaluate() { let gap = 0, correct = 0;
   for (const [ci, cl] of classes.entries()) { const f = featurize(makeRaw(cl)), toks = enc(cl.text);

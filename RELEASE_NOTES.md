@@ -21,6 +21,8 @@
 | vowels, seeds 1/2/3 (of 6 each) | 1 / 1 / 1 | **6 / 6 / 6** |
 | shapes, seed 1 (of 16) | 0 | **4** |
 
+**Is the context vector still needed?** With it turned off (`NOCTX=1`), balls scored 4 / 4 / 4 of 8 (12 of 24, against 18 of 24 with it) and vowels still scored 6 of 6. It helps pictures on average, where the deciding detail comes last in the caption, but not on every seed.
+
 The sense *features* are unchanged (`tests/senses-probe.js` gives the same 71% and 100%). What changed is a memory that can actually hold what it was shown while it writes.
 
 **The real 0.1B** (`rwkv7-g1d-0.1b-20260129`, 191M parameters with its 65,536-word vocabulary) loads in the page in about 30 s and answers "The capital of France is Paris." It took ~0.45 s per word in Node and ~13 s per picture-and-caption training example (`tests/pretrained.js`). We haven't yet trained senses on it long enough to report results. That's the next experiment.
