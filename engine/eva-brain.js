@@ -57,14 +57,16 @@ class LanguageModel {
     return this._forwardX(x, state, id);
   }
   // A vector that lives in embedding space instead of a word. backward() returns its gradient as gradIn.
-  forwardVec(vec, state) {
+  // needLogits = false skips the output head (logits come back null): reading a sense, only its last
+  // token's guess at the next word is ever used, and on a 65,536-word vocabulary the head is the biggest matrix.
+  forwardVec(vec, state, needLogits = true) {
     const x = new this.engine.Float(this.cfg.dim);
     for (let i = 0; i < x.length; i++) x[i] = vec[i];
-    return this._forwardX(x, state, -1);
+    return this._forwardX(x, state, -1, needLogits);
   }
 
   // RWKV7.forward() from ln0 on, line for line; tests/brain.js checks the logits are identical.
-  _forwardX(e, state, tokenId) {
+  _forwardX(e, state, tokenId, needLogits = true) {
     const m = this.engine;
     const ln0 = m._ln(e, 'blocks.0.ln0.weight', 'blocks.0.ln0.bias');
     let x = ln0.y, vFirst = null; const layers = [], newState = [];
@@ -80,20 +82,21 @@ class LanguageModel {
       newState.push({ xa: l1.y, S: tm.S, xf: l2.y });
     }
     const lo = m._ln(x, 'ln_out.weight', 'ln_out.bias');
-    const logits = m._lin('head.weight', lo.y);
+    const logits = needLogits ? m._lin('head.weight', lo.y) : null;
     return { logits, state: newState, caches: { tokenId, ln0: ln0.c, layers, lo: lo.c, xo: lo.y } };
   }
 
   /**
    * RWKV7.backward(), line for line, except that it also RETURNS the gradient at the input vector (gradIn)
    * and only adds it to the embedding when the input was a word.
+   * gradOut: dL/dlogits, or null when this step's logits played no part in the loss.
    * gradStatesIn: dL/d(state this step produced), [{ xa, S, xf }] per layer, or null.
    * @returns {{ gradIn, gradStatesOut }} gradStatesOut is dL/d(state this step consumed), for the step before.
    */
   backward(gradOut, caches, gradStatesIn = null) {
     const m = this.engine, F = m.Float, C = m.C;
     const gState = gradStatesIn && gradStatesIn[0] && gradStatesIn[0].S ? gradStatesIn : null;
-    let gx = m._lnBack(m._linBack('head.weight', caches.xo, gradOut), caches.lo);
+    let gx = gradOut ? m._lnBack(m._linBack('head.weight', caches.xo, gradOut), caches.lo) : new F(C);
     const gvFirst = new F(C), out = new Array(m.L);
     for (let l = m.L - 1; l >= 0; l--) {
       const lc = caches.layers[l], gs = gState ? gState[l] : null;
